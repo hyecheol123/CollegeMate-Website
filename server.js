@@ -67,7 +67,8 @@ app.post('/api/search', async (req, res) => {
       const must = filter?.bool?.must;
       if (!Array.isArray(must)) continue;
       filter.bool.must = must.filter(
-        clause => !clause?.term?.termCode ||
+        (clause) =>
+          !clause?.term?.termCode ||
           clause.term.termCode !== searchPayload.selectedTerm,
       );
       for (const clause of must) {
@@ -75,13 +76,20 @@ app.post('/api/search', async (req, res) => {
         if (child?.type !== 'enrollmentPackage') continue;
         const conditions = child.query?.bool?.must;
         if (!Array.isArray(conditions)) continue;
-        child.query.bool.must = conditions.map(condition => {
+        child.query.bool.must = conditions.map((condition) => {
           const status = condition?.match?.['packageEnrollmentStatus.status'];
-          if (status != null) {
-            return { match: { 'enrollmentPackage.packageEnrollmentStatus.status': status } };
+          if (status !== undefined && status !== null) {
+            return {
+              match: {
+                'enrollmentPackage.packageEnrollmentStatus.status': status,
+              },
+            };
           }
-          if (condition?.match?.published != null) {
-            return { term: { 'enrollmentPackage.sections.published': condition.match.published } };
+          const published = condition?.match?.published;
+          if (published !== undefined && published !== null) {
+            return {
+              term: { 'enrollmentPackage.sections.published': published },
+            };
           }
           return condition;
         });
