@@ -61,14 +61,44 @@ app.get('/api/terms', async (_req, res) => {
 // Proxy endpoint for UW-Madison class search API
 app.post('/api/search', async (req, res) => {
   try {
-    // Pass through all fields from the request
-    const searchPayload = {
-      ...req.body,
-    };
+    const searchPayload = { ...req.body };
+    // Older clients send v1 filters. In v2 selectedTerm scopes the search.
+    for (const filter of searchPayload.filters ?? []) {
+      const must = filter?.bool?.must;
+      if (!Array.isArray(must)) continue;
+      filter.bool.must = must.filter(
+        (clause) =>
+          !clause?.term?.termCode ||
+          clause.term.termCode !== searchPayload.selectedTerm,
+      );
+      for (const clause of must) {
+        const child = clause?.has_child;
+        if (child?.type !== 'enrollmentPackage') continue;
+        const conditions = child.query?.bool?.must;
+        if (!Array.isArray(conditions)) continue;
+        child.query.bool.must = conditions.map((condition) => {
+          const status = condition?.match?.['packageEnrollmentStatus.status'];
+          if (status !== undefined && status !== null) {
+            return {
+              match: {
+                'enrollmentPackage.packageEnrollmentStatus.status': status,
+              },
+            };
+          }
+          const published = condition?.match?.published;
+          if (published !== undefined && published !== null) {
+            return {
+              term: { 'enrollmentPackage.sections.published': published },
+            };
+          }
+          return condition;
+        });
+      }
+    }
 
     // Fetch data from UW-Madison search API
     const response = await fetch(
-      'https://public.enroll.wisc.edu/api/search/v1',
+      'https://public.enroll.wisc.edu/api/search/v2',
       {
         method: 'POST',
         headers: {
@@ -108,7 +138,7 @@ app.get(
       const { termCode, subjectCode, courseId } = req.params;
 
       // Construct the URL for the UW-Madison course details API
-      const apiUrl = `https://public.enroll.wisc.edu/api/search/v1/enrollmentPackages/${termCode}/${encodeURIComponent(subjectCode)}/${courseId}`;
+      const apiUrl = `https://public.enroll.wisc.edu/api/search/v2/enrollmentPackages/${termCode}/${encodeURIComponent(subjectCode)}/${courseId}`;
 
       console.log('🎯 UW-MADISON API CALL:');
       console.log(`   URL: ${apiUrl}`);

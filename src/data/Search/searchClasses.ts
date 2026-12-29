@@ -51,36 +51,21 @@ export async function searchClasses(
     sortOrder: 'SCORE',
     filters: [
       {
-        bool: {
-          must: [
-            {
-              term: {
-                termCode: searchTerm,
-              },
-            },
-            {
-              has_child: {
-                type: 'enrollmentPackage',
-                query: {
-                  bool: {
-                    must: [
-                      {
-                        match: {
-                          'packageEnrollmentStatus.status':
-                            'OPEN WAITLISTED CLOSED',
-                        },
-                      },
-                      {
-                        match: {
-                          published: true,
-                        },
-                      },
-                    ],
+        has_child: {
+          type: 'enrollmentPackage',
+          query: {
+            bool: {
+              must: [
+                {
+                  match: {
+                    'enrollmentPackage.packageEnrollmentStatus.status':
+                      'OPEN WAITLISTED CLOSED',
                   },
                 },
-              },
+                { term: { 'enrollmentPackage.sections.published': true } },
+              ],
             },
-          ],
+          },
         },
       },
     ],
